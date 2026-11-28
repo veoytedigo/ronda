@@ -1,6 +1,7 @@
 'use client';
-import { use, useEffect, useRef } from 'react';
-import Marca from '@/components/Marca';
+import { use, useEffect, useRef, useState } from 'react';
+import { activarAvisos, avisosActivos, beep, pedirPantallaEncendida } from '@/components/avisos';
+import Marca, { Franja } from '@/components/Marca';
 import { fmt, turnoActual, useCountdown, usePoll, type TimerInfo } from '@/components/useRonda';
 
 type Card = { id: number; nombre: string; organizacion: string; tipo: string; rubro: string; que_hace: string; busca: string; ofrece: string; busca_tags: string[]; ofrece_tags: string[]; telefono: string; email: string; comparte: boolean; motivos: string[] };
@@ -33,6 +34,17 @@ function Persona({ c, abierto = true }: { c: Card; abierto?: boolean }) {
 function RondaActiva({ r }: { r: NonNullable<View['ronda']> }) {
   const cd = useCountdown(r);
   const turno = cd && r.mesa ? turnoActual(cd.elapsed, r.turno_ms, r.mesa.orden) : null;
+  const idx = cd && r.turno_ms ? Math.floor(cd.elapsed / r.turno_ms) : -1;
+  const ultMin = !!cd && cd.rem <= 60000 && cd.rem > 0;
+  const prev = useRef<{ idx: number; ultMin: boolean } | null>(null);
+  useEffect(() => {
+    if (r.estado !== 'en_curso') { prev.current = null; return; }
+    if (prev.current) {
+      if (idx !== prev.current.idx && idx > 0 && r.mesa && idx <= r.mesa.orden.length) beep(1);
+      if (ultMin && !prev.current.ultMin) beep(2);
+    }
+    prev.current = { idx, ultMin };
+  }, [idx, ultMin, r.estado]);
   return (
     <>
       <div className="ubicacion">
@@ -58,10 +70,15 @@ export default function Participante({ params }: { params: Promise<{ token: stri
   const { token } = use(params);
   const { data, error } = usePoll<View>(`/api/p/${token}`, 4000);
   const ultima = useRef<string>('');
-  useEffect(() => { localStorage.setItem('ronda_token', token); }, [token]);
+  const [avisos, setAvisos] = useState(true);
+  useEffect(() => { localStorage.setItem('ronda_token', token); setAvisos(avisosActivos()); }, [token]);
   useEffect(() => {
-    const k = data?.ronda ? `${data.ronda.numero}-${data.ronda.mesa?.ubicacion}-${data.ronda.estado}` : '';
-    if (k && ultima.current && k !== ultima.current) navigator.vibrate?.([200, 100, 200]);
+    const v = () => document.visibilityState === 'visible' && avisosActivos() && pedirPantallaEncendida();
+    v(); document.addEventListener('visibilitychange', v); return () => document.removeEventListener('visibilitychange', v);
+  }, []);
+  useEffect(() => {
+    const k = data ? `${data.ronda ? `${data.ronda.numero}-${data.ronda.mesa?.ubicacion}-${data.ronda.estado}` : ''}|${data.proxima ? `p${data.proxima.numero}-${data.proxima.mesa?.ubicacion}` : ''}` : '';
+    if (k && k !== '|' && ultima.current && k !== ultima.current) beep(3);
     ultima.current = k;
   }, [data]);
 
@@ -75,8 +92,13 @@ export default function Participante({ params }: { params: Promise<{ token: stri
 
   return (<><Marca sub={`Hola, ${me.nombre.split(' ')[0]}`} />
     <div className="wrap">
+      {!avisos && !final && (
+        <button className="btn acento full" style={{ marginTop: 8 }} onClick={() => { activarAvisos(); setAvisos(true); }}>
+          🔔 Activar avisos (sonido y vibración)
+        </button>
+      )}
       {final ? (
-        <><h1>¡Gracias por participar!</h1>
+        <><p className="eyebrow">Tu recorrido</p><h1>¡Gracias por <span className="destaque">participar</span>!</h1>
           <p>Este es tu recorrido: las ubicaciones donde estuviste y las personas que conociste. {me.email ? 'También te lo mandamos por email.' : 'Guardá este link para volver a verlo.'}</p></>
       ) : enCurso ? (
         <RondaActiva r={ronda!} />
@@ -84,7 +106,7 @@ export default function Participante({ params }: { params: Promise<{ token: stri
         <>
           <h1>{ronda ? `Ronda ${ronda.numero} terminada` : '¡Ya estás en la ronda!'}</h1>
           {proxima?.mesa ? (
-            <div className="ubicacion" style={{ background: 'var(--acento)', color: 'var(--primario-osc)' }}>
+            <div className="ubicacion" style={{ background: 'var(--picym-navy)' }}>
               <div className="lbl">Próxima: ronda {proxima.numero} · Ubicación</div>
               <div className="num">{proxima.mesa.ubicacion}</div>
               <div style={{ marginTop: 6 }}>Podés ir acercándote. Esperá la señal para empezar.</div>
@@ -111,5 +133,5 @@ export default function Participante({ params }: { params: Promise<{ token: stri
         <p><b>Hago:</b> {me.que_hace}<br /><b>Busco:</b> {me.busca}<br /><b>Ofrezco:</b> {me.ofrece}</p>
         <p className="muted">{me.comparte ? 'Compartís tus datos de contacto con tu ubicación.' : 'No compartís tus datos de contacto.'}</p>
       </details>
-    </div></>);
+    </div>{final && <Franja />}</>);
 }

@@ -18,9 +18,9 @@ function Login({ ok }: { ok: () => void }) {
     </form></div>);
 }
 
-function Reloj({ r }: { r: R }) {
+function Reloj({ r, chico }: { r: R; chico?: boolean }) {
   const cd = useCountdown(r);
-  return <span className="timer" style={{ fontSize: 48 }}>{cd ? fmt(cd.rem) : '--:--'}</span>;
+  return <span className="timer" style={{ fontSize: chico ? 22 : 48 }}>{cd ? fmt(cd.rem) : '--:--'}</span>;
 }
 
 export default function Admin() {
@@ -62,6 +62,21 @@ export default function Admin() {
       </div>
       <p className="muted" style={{ marginTop: 0 }}>Etapa: <b>{{ inscripcion: 'Inscripción', rondas: 'Rondas', final: 'Finalizado' }[data.config.etapa]}</b> · Rondas jugadas: {data.rondas.filter((r) => r.estado === 'terminada').length}</p>
       {msg && <p className="error">{msg}</p>}
+      {/* Barra fija para manejar desde el celular en el salón */}
+      <div className="barra-admin">
+        {enCurso ? (<>
+          <b>R{enCurso.numero}</b><Reloj r={enCurso} chico />
+          {enCurso.estado === 'en_curso' ? <button className="btn chico" onClick={() => act({ action: 'pausar' })}>⏸</button> : <button className="btn chico" onClick={() => act({ action: 'reanudar' })}>▶</button>}
+          <button className="btn chico sec" onClick={() => act({ action: 'sumar', segundos: 60 })}>+1′</button>
+          <button className="btn chico acento" onClick={() => act({ action: 'terminar' }, `¿Terminar la ronda ${enCurso.numero}?`)}>⏹</button>
+        </>) : lista ? (<>
+          <b>R{lista.numero} lista</b>
+          <button className="btn chico" onClick={() => act({ action: 'iniciar' })}>▶ Iniciar</button>
+        </>) : (<>
+          <b>{activos} activos</b>
+          <button className="btn chico" disabled={activos < 2} onClick={() => act({ action: 'generar' })}>Generar ronda {(data.rondas[data.rondas.length - 1]?.numero ?? 0) + 1}</button>
+        </>)}
+      </div>
 
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(320px,1fr))' }}>
         <div className="card">
@@ -112,6 +127,7 @@ export default function Admin() {
           <div className="fila">
             <a className="btn chico sec" href="/api/admin/export?tipo=inscriptos">Inscriptos (CSV)</a>
             <a className="btn chico sec" href="/api/admin/export?tipo=rondas">Ubicaciones por ronda (CSV)</a>
+            <a className="btn chico sec" href="/imprimir" target="_blank">Planilla para imprimir</a>
           </div>
           <h2>QR de inscripción</h2>
           {origin && <QR text={origin + '/'} size={160} />}

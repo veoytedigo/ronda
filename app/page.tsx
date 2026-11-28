@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import Marca from '@/components/Marca';
+import Marca, { Franja } from '@/components/Marca';
 import QR from '@/components/QR';
 import { RUBROS, TEMAS, TIPOS } from '@/lib/options';
 
@@ -49,8 +49,9 @@ export default function Inscripcion() {
 
   if (hecho) {
     const link = `${location.origin}/p/${hecho}`;
-    return (<><Marca sub="¡Inscripción lista!" />
+    return (<><Marca />
       <div className="wrap">
+        <p className="eyebrow">Inscripción completa</p>
         <h1>¡Listo! Ya estás en la ronda</h1>
         <p>En esta pantalla vas a ver <b>a qué ubicación ir</b> en cada ronda y con quién te toca. Guardá este link.</p>
         <a className="btn full" href={`/p/${hecho}`}>Ir a mi ronda →</a>
@@ -60,14 +61,15 @@ export default function Inscripcion() {
           <small className="muted" style={{ wordBreak: 'break-all' }}>{link}</small>
         </div>
         <button className="btn sec full" onClick={() => setHecho(null)}>Inscribir a otra persona</button>
-      </div></>);
+      </div><Franja /></>);
   }
 
   return (<><Marca />
     <div className="wrap">
       {previo && <div className="card"><b>Ya te inscribiste en este teléfono.</b><div className="fila" style={{ marginTop: 10 }}><a className="btn chico" href={`/p/${previo}`}>Ir a mi ronda</a><span className="muted">o completá abajo para otra persona.</span></div></div>}
-      <h1>Sumate a la ronda</h1>
-      <p className="muted">Unas preguntas cortas para conectarte con las personas y organizaciones indicadas. Lleva 2 minutos.</p>
+      <p className="eyebrow">Inscripción</p>
+      <h1>Sumate a la ronda de <span className="destaque">vinculación</span></h1>
+      <p className="muted">Unas preguntas cortas para conectarte con las cooperativas, mutuales y organizaciones indicadas. Lleva 2 minutos.</p>
       <form onSubmit={enviar} noValidate>
         <label className="campo">Tu nombre *</label>
         <input type="text" value={f.nombre} onChange={(e) => set('nombre', e.target.value)} style={mal('nombre')} autoComplete="name" />
@@ -111,5 +113,5 @@ export default function Inscripcion() {
         <button className="btn full" disabled={enviando}>{enviando ? 'Enviando…' : 'Inscribirme'}</button>
         <p className="muted" style={{ fontSize: 13 }}>* Campos obligatorios. Tus datos se usan solo para esta ronda de vinculación.</p>
       </form>
-    </div></>);
+    </div><Franja /></>);
 }
