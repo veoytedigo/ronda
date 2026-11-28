@@ -4,3 +4,4 @@ node_modules
 !.env.example
 .pglite
 next-env.d.ts
+ronda-picym.zip
